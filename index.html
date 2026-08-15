@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Kost Room 3D Pricing Visualizer</title>
+  <meta name="description" content="Interactive 3D Kost/Dorm Room Pricing Visualizer with live cost calculation and CSV export">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+  <div id="app">
+    <!-- 1. Header / Save Bar (7%) -->
+    <header class="app-header">
+      <div class="scene-title-wrapper">
+        <span class="scene-icon">📐</span>
+        <input type="text" id="sceneNameInput" class="scene-name-input" value="Kost Room A" title="Click to rename scene" spellcheck="false">
+      </div>
+      <div class="header-actions">
+        <button id="btnResetScene" class="btn-icon" title="Reset all options to default">
+          <span>↺</span> + New
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Split Container (Adaptive for portrait & landscape) -->
+    <div class="main-split-container">
+      <!-- 2. 3D Viewport (50%) -->
+      <section class="viewport-container" id="viewportContainer">
+        <div class="viewport-hud">
+          <div class="hud-badge">L-SHAPE: 3m × 4m + WC</div>
+        </div>
+
+        <div class="viewport-controls-hud">
+          <button id="btnResetCamera" class="btn-hud" title="Reset Camera View">⌖</button>
+        </div>
+
+        <div class="tap-hint-hud">
+          <span>👆 Tap any 3D object to inspect specs & price</span>
+        </div>
+
+        <!-- Floating 3D Tap Info Card -->
+        <div id="tapInfoCard" class="tap-info-card">
+          <div class="info-card-header">
+            <span id="infoCardTitle" class="info-card-title">Element Name</span>
+            <button id="infoCardClose" class="info-card-close">✕</button>
+          </div>
+          <div id="infoCardSpecs" class="info-card-specs">Specifications</div>
+          <div class="info-card-price">
+            <small>ESTIMATED COST</small>
+            <span id="infoCardPriceVal">$0.00</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Settings & Pricing Continuous Scroll Drawer -->
+      <aside class="drawer-container" id="drawerContainer">
+        <!-- Collapsible Handle Bar with Persistent Slim Total -->
+        <div class="drawer-handle-bar" id="drawerHandle">
+          <button class="drawer-toggle-btn" id="drawerToggleBtn" type="button">
+            <span class="toggle-arrow" id="toggleArrow">▾</span>
+            <span>SETTINGS & PRICING</span>
+          </button>
+          <div class="slim-total-indicator">
+            <span class="slim-total-label">TOTAL</span>
+            <span class="slim-total-val" id="slimTotalVal">$0.00</span>
+          </div>
+        </div>
+
+        <!-- Landscape Nav Tabs (Visible in landscape split-screen) -->
+        <div class="landscape-tabs" id="landscapeTabs">
+          <button class="landscape-tab-btn active" data-target="sec-wall-openings">Wall/Win</button>
+          <button class="landscape-tab-btn" data-target="sec-plumbing">Plumbing</button>
+          <button class="landscape-tab-btn" data-target="sec-furniture">Furniture</button>
+          <button class="landscape-tab-btn" data-target="sec-invoice">Invoice</button>
+        </div>
+
+        <!-- Continuous Scrollable Region -->
+        <div class="scroll-content-container" id="scrollContainer">
+          
+          <!-- SECTION 1: Live Pricing Quick Summary -->
+          <div class="content-section pricing-summary-card" id="sec-pricing-summary">
+            <div class="section-header">
+              <span class="section-title">📊 Live Pricing Breakdown</span>
+              <span class="section-subtotal" id="summaryTotal">$0.00</span>
+            </div>
+            <div class="pricing-list" id="quickPricingList">
+              <!-- Dynamically populated rows -->
+            </div>
+            <div class="pricing-grand-total">
+              <span class="grand-total-label">Grand Total</span>
+              <span class="grand-total-val" id="grandTotalVal">$0.00</span>
+            </div>
+          </div>
+
+          <!-- SECTION 2: Wall, Floor, Door, Window & Teralis -->
+          <div class="content-section" id="sec-wall-openings">
+            <div class="section-header">
+              <span class="section-title">🧱 Wall, Floor & Openings</span>
+              <span class="section-subtotal" id="subtotalWallOpenings">$0.00</span>
+            </div>
+
+            <!-- Wall Blocks -->
+            <div class="control-group">
+              <div class="control-label-row">
+                <span class="control-label">Wall Structure (Blocks)</span>
+                <span class="control-val-badge" id="badgeWallBlock">$35/m²</span>
+              </div>
+              <div class="segmented-control">
+                <label>
+                  <input type="radio" name="wall_block" value="batu_putih" checked>
+                  <span class="pill-text">Batu Putih</span>
+                </label>
+                <label>
+                  <input type="radio" name="wall_block" value="batu_merah">
+                  <span class="pill-text">Batu Merah</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Wall Paint Finish -->
+            <div class="control-group">
+              <div class="control-label-row">
+                <span class="control-label">Cat Finishing (Paint)</span>
+                <span class="control-val-badge" id="badgeWallCat">+$12/m²</span>
+              </div>
+              <div class="segmented-control three-col">
+                <label>
+                  <input type="radio" name="wall_cat" value="cat_putih" checked>
+                  <span class="pill-text">Cat Putih</span>
+                </label>
+                <label>
+                  <input type="radio" name="wall_cat" value="cat_warna">
+                  <span class="pill-text">Cat Warna</span>
+                </label>
+                <label>
+                  <input type="radio" name="wall_cat" value="cat_premium">
+                  <span class="pill-text">Cat Premium</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Floor Material -->
+            <div class="control-group">
+              <div class="control-label-row">
+                <span class="control-label">Floor Material (12 m²)</span>
+                <span class="control-val-badge" id="badgeFloor">$28/m²</span>
+              </div>
+              <div class="segmented-control three-col">
+                <label>
+                  <input type="radio" name="floor_material" value="keramik" checked>
+                  <span class="pill-text">Keramik</span>
+                </label>
+                <label>
+                  <input type="radio" name="floor_material" value="vinyl">
+                  <span class="pill-text">Vinyl</span>
+                </label>
+                <label>
+                  <input type="radio" name="floor_material" value="semen">
+                  <span class="pill-text">Semen</span>
+                </label>
+              </div>
+            </div>
+
+            <hr style="border: 0; border-top: 1px solid var(--border-subtle); margin: 16px 0;">
+
+            <!-- Door Controls -->
+            <div class="control-group">
+              <div class="switch-wrapper">
+                <span class="switch-label">🚪 Main Door</span>
+                <label class="switch">
+                  <input type="checkbox" id="toggleDoor" checked>
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div id="doorControlsWrapper">
+                <!-- Door Style -->
+                <div class="control-group">
+                  <div class="control-label-row">
+                    <span class="control-label">Door Style</span>
+                    <span class="control-val-badge" id="badgeDoorStyle">Panel ($135/m²)</span>
+                  </div>
+                  <div class="segmented-control three-col">
+                    <label>
+                      <input type="radio" name="door_style" value="plain">
+                      <span class="pill-text">Plain</span>
+                    </label>
+                    <label>
+                      <input type="radio" name="door_style" value="panel" checked>
+                      <span class="pill-text">Panel</span>
+                    </label>
+                    <label>
+                      <input type="radio" name="door_style" value="modern">
+                      <span class="pill-text">Modern</span>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Door Width Slider -->
+                <div class="control-group">
+                  <div class="control-label-row">
+                    <span class="control-label">Width (x)</span>
+                    <span class="control-val-badge" id="valDoorW">1.00 m</span>
+                  </div>
+                  <div class="slider-container">
+                    <input type="range" id="sliderDoorW" class="styled-slider" min="0.7" max="1.2" step="0.05" value="1.0">
+                  </div>
+                </div>
+
+                <!-- Door Height Slider -->
+                <div class="control-group">
+                  <div class="control-label-row">
+                    <span class="control-label">Height (y)</span>
+                    <span class="control-val-badge" id="valDoorH">2.10 m</span>
+                  </div>
+                  <div class="slider-container">
+                    <input type="range" id="sliderDoorH" class="styled-slider" min="1.8" max="2.4" step="0.05" value="2.1">
+                  </div>
+                </div>
+
+                <!-- Door Thickness Slider -->
+                <div class="control-group">
+                  <div class="control-label-row">
+                    <span class="control-label">Thickness (z)</span>
+                    <span class="control-val-badge" id="valDoorZ">5.0 cm</span>
+                  </div>
+                  <div class="slider-container">
+                    <input type="range" id="sliderDoorZ" class="styled-slider" min="0.03" max="0.08" step="0.005" value="0.05">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <hr style="border: 0; border-top: 1px solid var(--border-subtle); margin: 16px 0;">
+
+            <!-- Window Controls -->
+            <div class="control-group">
+              <div class="switch-wrapper">
+                <span class="switch-label">🪟 Window & Teralis</span>
+                <label class="switch">
+                  <input type="checkbox" id="toggleWindow" checked>
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div id="windowControlsWrapper">
+                <!-- Window Width Slider -->
+                <div class="control-group">
+                  <div class="control-label-row">
+                    <span class="control-label">Width (x)</span>
+                    <span class="control-val-badge" id="valWinW">1.00 m</span>
+                  </div>
+                  <div class="slider-container">
+                    <input type="range" id="sliderWinW" class="styled-slider" min="0.5" max="1.5" step="0.05" value="1.0">
+                  </div>
+                </div>
+
+                <!-- Window Height Slider -->
+                <div class="control-group">
+                  <div class="control-label-row">
+                    <span class="control-label">Height (y)</span>
+                    <span class="control-val-badge" id="valWinH">0.80 m</span>
+                  </div>
+                  <div class="slider-container">
+                    <input type="range" id="sliderWinH" class="styled-slider" min="0.5" max="1.2" step="0.05" value="0.8">
+                  </div>
+                </div>
+
+                <!-- Window Thickness Slider -->
+                <div class="control-group">
+                  <div class="control-label-row">
+                    <span class="control-label">Thickness (z)</span>
+                    <span class="control-val-badge" id="valWinZ">3.0 cm</span>
+                  </div>
+                  <div class="slider-container">
+                    <input type="range" id="sliderWinZ" class="styled-slider" min="0.02" max="0.05" step="0.005" value="0.03">
+                  </div>
+                </div>
+
+                <!-- Teralis Style -->
+                <div class="control-group">
+                  <div class="control-label-row">
+                    <span class="control-label">Teralis Style (Window Bars)</span>
+                    <span class="control-val-badge" id="badgeTeralis">Vertical (+$45)</span>
+                  </div>
+                  <div class="segmented-control four-col">
+                    <label>
+                      <input type="radio" name="window_teralis" value="none">
+                      <span class="pill-text">None</span>
+                    </label>
+                    <label>
+                      <input type="radio" name="window_teralis" value="vertical" checked>
+                      <span class="pill-text">Vertical</span>
+                    </label>
+                    <label>
+                      <input type="radio" name="window_teralis" value="squared">
+                      <span class="pill-text">Squared</span>
+                    </label>
+                    <label>
+                      <input type="radio" name="window_teralis" value="flowered">
+                      <span class="pill-text">Flowered</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- SECTION 3: Piping & Toilet Rotation -->
+          <div class="content-section" id="sec-plumbing">
+            <div class="section-header">
+              <span class="section-title">🔧 Plumbing & WC Orientation</span>
+              <span class="section-subtotal" id="subtotalPlumbing">$0.00</span>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <span class="control-label">Toilet Facing (Rotation)</span>
+                <span class="control-val-badge" id="badgeToiletFacing">90° (1 Elbow)</span>
+              </div>
+              <div class="segmented-control four-col">
+                <label>
+                  <input type="radio" name="toilet_facing" value="0">
+                  <span class="pill-text">0°</span>
+                </label>
+                <label>
+                  <input type="radio" name="toilet_facing" value="90" checked>
+                  <span class="pill-text">90°</span>
+                </label>
+                <label>
+                  <input type="radio" name="toilet_facing" value="180">
+                  <span class="pill-text">180°</span>
+                </label>
+                <label>
+                  <input type="radio" name="toilet_facing" value="270">
+                  <span class="pill-text">270°</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="pipe-diag-box">
+              <div class="pipe-stat-grid">
+                <div class="pipe-stat-card">
+                  <div class="pipe-stat-label">Elbow Fittings</div>
+                  <div class="pipe-stat-val" id="statElbowCount">1 Fitting</div>
+                </div>
+                <div class="pipe-stat-card">
+                  <div class="pipe-stat-label">Pipe Installation</div>
+                  <div class="pipe-stat-val" id="statPipeCost">$115.00</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 4: Furniture (4-tier Multipliers) -->
+          <div class="content-section" id="sec-furniture">
+            <div class="section-header">
+              <span class="section-title">🛋️ Furniture Materials (4-Tier)</span>
+              <span class="section-subtotal" id="subtotalFurniture">$0.00</span>
+            </div>
+
+            <!-- Bed Material -->
+            <div class="control-group">
+              <div class="control-label-row">
+                <span class="control-label">Single Bed (120x200cm)</span>
+                <span class="control-val-badge" id="badgeFurnBed">Wood Jati (1.0x)</span>
+              </div>
+              <div class="material-grid">
+                <label class="material-card">
+                  <input type="radio" name="furn_bed" value="plastic">
+                  <div class="material-card-info">
+                    <span class="material-name">Plastic</span>
+                    <span class="material-multiplier">0.5x ($160)</span>
+                  </div>
+                  <span class="material-color-dot" style="background:#38bdf8;"></span>
+                </label>
+                <label class="material-card">
+                  <input type="radio" name="furn_bed" value="wood_jati" checked>
+                  <div class="material-card-info">
+                    <span class="material-name">Wood Jati</span>
+                    <span class="material-multiplier">1.0x ($320)</span>
+                  </div>
+                  <span class="material-color-dot" style="background:#8d5b36;"></span>
+                </label>
+                <label class="material-card">
+                  <input type="radio" name="furn_bed" value="steel">
+                  <div class="material-card-info">
+                    <span class="material-name">Steel</span>
+                    <span class="material-multiplier">1.8x ($576)</span>
+                  </div>
+                  <span class="material-color-dot" style="background:#94a3b8;"></span>
+                </label>
+                <label class="material-card">
+                  <input type="radio" name="furn_bed" value="gold">
+                  <div class="material-card-info">
+                    <span class="material-name">Gold</span>
+                    <span class="material-multiplier">10.0x ($3,200)</span>
+                  </div>
+                  <span class="material-color-dot" style="background:#ffd700;"></span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Desk Material -->
+            <div class="control-group">
+              <div class="control-label-row">
+                <span class="control-label">Study Desk & Chair</span>
+                <span class="control-val-badge" id="badgeFurnDesk">Wood Jati (1.0x)</span>
+              </div>
+              <div class="material-grid">
+                <label class="material-card">
+                  <input type="radio" name="furn_desk" value="plastic">
+                  <div class="material-card-info">
+                    <span class="material-name">Plastic</span>
+                    <span class="material-multiplier">0.5x ($95)</span>
+                  </div>
+                  <span class="material-color-dot" style="background:#38bdf8;"></span>
+                </label>
+                <label class="material-card">
+                  <input type="radio" name="furn_desk" value="wood_jati" checked>
+                  <div class="material-card-info">
+                    <span class="material-name">Wood Jati</span>
+                    <span class="material-multiplier">1.0x ($190)</span>
+                  </div>
+                  <span class="material-color-dot" style="background:#8d5b36;"></span>
+                </label>
+                <label class="material-card">
+                  <input type="radio" name="furn_desk" value="steel">
+                  <div class="material-card-info">
+                    <span class="material-name">Steel</span>
+                    <span class="material-multiplier">1.8x ($342)</span>
+                  </div>
+                  <span class="material-color-dot" style="background:#94a3b8;"></span>
+                </label>
+                <label class="material-card">
+                  <input type="radio" name="furn_desk" value="gold">
+                  <div class="material-card-info">
+                    <span class="material-name">Gold</span>
+                    <span class="material-multiplier">10.0x ($1,900)</span>
+                  </div>
+                  <span class="material-color-dot" style="background:#ffd700;"></span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Wardrobe Material -->
+            <div class="control-group">
+              <div class="control-label-row">
+                <span class="control-label">Wardrobe Cabinet</span>
+                <span class="control-val-badge" id="badgeFurnWardrobe">Steel (1.8x)</span>
+              </div>
+              <div class="material-grid">
+                <label class="material-card">
+                  <input type="radio" name="furn_wardrobe" value="plastic">
+                  <div class="material-card-info">
+                    <span class="material-name">Plastic</span>
+                    <span class="material-multiplier">0.5x ($130)</span>
+                  </div>
+                  <span class="material-color-dot" style="background:#38bdf8;"></span>
+                </label>
+                <label class="material-card">
+                  <input type="radio" name="furn_wardrobe" value="wood_jati">
+                  <div class="material-card-info">
+                    <span class="material-name">Wood Jati</span>
+                    <span class="material-multiplier">1.0x ($260)</span>
+                  </div>
+                  <span class="material-color-dot" style="background:#8d5b36;"></span>
+                </label>
+                <label class="material-card">
+                  <input type="radio" name="furn_wardrobe" value="steel" checked>
+                  <div class="material-card-info">
+                    <span class="material-name">Steel</span>
+                    <span class="material-multiplier">1.8x ($468)</span>
+                  </div>
+                  <span class="material-color-dot" style="background:#94a3b8;"></span>
+                </label>
+                <label class="material-card">
+                  <input type="radio" name="furn_wardrobe" value="gold">
+                  <div class="material-card-info">
+                    <span class="material-name">Gold</span>
+                    <span class="material-multiplier">10.0x ($2,600)</span>
+                  </div>
+                  <span class="material-color-dot" style="background:#ffd700;"></span>
+                </label>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- SECTION 5: Invoice & CSV Export -->
+          <div class="content-section" id="sec-invoice">
+            <div class="section-header">
+              <span class="section-title">📄 Itemized Invoice Estimate</span>
+              <span class="section-subtotal" id="subtotalInvoice">$0.00</span>
+            </div>
+
+            <div class="invoice-table-wrapper">
+              <table class="invoice-table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Specification / Area</th>
+                    <th class="cost-col">Amount ($)</th>
+                  </tr>
+                </thead>
+                <tbody id="invoiceTableBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+              </table>
+            </div>
+
+            <button id="btnExportCsv" class="btn-export-csv" type="button">
+              <span>📥</span> Export Itemized CSV Invoice
+            </button>
+          </div>
+
+        </div>
+      </aside>
+    </div>
+
+    <!-- 4. Bottom Nav Bar (13% / 64px) -->
+    <nav class="bottom-nav" id="bottomNav">
+      <button class="nav-item active" data-target="sec-wall-openings">
+        <span class="nav-icon">🧱</span>
+        <span class="nav-label">Wall/Win</span>
+      </button>
+      <button class="nav-item" data-target="sec-plumbing">
+        <span class="nav-icon">🔧</span>
+        <span class="nav-label">Pipe</span>
+      </button>
+      <button class="nav-item" data-target="sec-furniture">
+        <span class="nav-icon">🛋️</span>
+        <span class="nav-label">Furniture</span>
+      </button>
+      <button class="nav-item" data-target="sec-invoice">
+        <span class="nav-icon">📄</span>
+        <span class="nav-label">Invoice</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Main Application Script -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
